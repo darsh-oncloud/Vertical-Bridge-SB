@@ -19,27 +19,25 @@ define(['N/record', 'N/search', 'N/format', 'N/log'], (record, search, format, l
             !Number.isFinite(Number(line.amount)) || Number(line.amount) === 0)
           return { Status: 'failed', Code: 400, Message: `Invalid account or amount on expense line ${i + 1}`, OtherRefNum: ref };
 
-      // Search exact Other Reference Number
+      // Search exact External ID
       stage = 'Search Purchase Order';
 
       const results = search.create({
         type: record.Type.PURCHASE_ORDER,
         filters: [
           ['mainline', 'is', 'T'], 'AND',
-          ['formulatext: {otherrefnum}', 'is', ref]
+          ['externalidstring', 'is', ref]
         ],
-        columns: ['internalid', 'otherrefnum']
-      }).run().getRange({ start: 0, end: 1000 });
+        columns: ['internalid']
+      }).run().getRange({ start: 0, end: 2 });
 
-      const matches = results.filter(r =>
-        String(r.getValue({ name: 'otherrefnum' }) || '').trim() === ref
-      );
+      const matches = results;
 
       if (matches.length > 1)
         return {
           Status: 'failed',
           Code: 409,
-          Message: 'Multiple Purchase Orders have the exact same Other Reference Number.',
+          Message: 'Multiple Purchase Orders have the exact same External ID.',
           OtherRefNum: ref,
           MatchingIds: matches.map(r => r.id)
         };
@@ -52,6 +50,10 @@ define(['N/record', 'N/search', 'N/format', 'N/log'], (record, search, format, l
       const rec = existingId
         ? record.load({ type: record.Type.PURCHASE_ORDER, id: existingId, isDynamic: true })
         : record.create({ type: record.Type.PURCHASE_ORDER, isDynamic: true });
+
+      // Set External ID on new PO
+      if (!existingId)
+        rec.setValue({ fieldId: 'externalid', value: ref });
 
       // Set primary fields
       stage = 'Set Header Fields';
